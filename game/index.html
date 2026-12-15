@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>卡俄斯的奇遇 · 云上跑酷</title>  <script type="module" crossorigin src="./assets/index-a1482a363eb29113.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-4fe5a1870dd5b894.css">
+  <script src="../h5-shortcuts.js"></script>
+</head>
+<body><main>
+<div id="backdrop" aria-hidden="true">
+  <svg class="background-filters" width="0" height="0">
+    <filter id="sky-color" color-interpolation-filters="sRGB"><feColorMatrix id="sky-matrix" type="matrix"/></filter>
+    <filter id="woods-color" color-interpolation-filters="sRGB"><feColorMatrix id="woods-matrix" type="matrix"/></filter>
+  </svg>
+  <div id="sky">
+    <div id="day"></div>
+    <div id="night"><div id="stars"></div><div id="twinkle-stars"></div></div>
+    <div id="sun"></div><div id="moon"></div>
+  </div>
+  <div id="woods"></div>
+</div>
+<canvas id="GameCanvas" tabindex="-1"></canvas><div id="wind" hidden></div>
+<section id="hud" aria-label="跑酷游戏" hidden>
+  <header>
+    <button type="button" data-act="back" aria-label="返回入口"><img src="./art/course-back-2a879558bacad8d1.png" alt=""></button>
+    <button id="sound" type="button" data-act="music" aria-label="关闭声音">
+      <img class="music-on" src="./art/course-music-on-559ceb9a23a9405b.png" alt="">
+      <img class="music-off" src="./art/course-music-off-57225b0cdf1e256b.png" alt="">
+    </button>
+    <div class="counter" aria-label="线团"><img src="./art/course-red-yarn-2852eef6410b8b2c.png" alt=""><b id="score">0</b></div>
+  </header>
+  <div id="health" aria-label="生命"></div>
+  <div id="buff-dialog" role="status" hidden>
+    <img id="buff-portrait" alt="">
+    <span id="buff-text"></span>
+    <img id="buff-icon" alt="" hidden>
+  </div>
+  <div id="route-hud">
+    <button type="button" data-act="gamePause" aria-label="暂停游戏"><img src="./art/course-pause-94cd4217354a5ccc.png" alt=""><span data-copy="暂停">暂停</span></button>
+    <div id="meter">
+      <div id="track"><span id="fill"></span></div>
+      <div id="ruler" aria-hidden="true" hidden></div>
+      <img class="runner" src="./art/course-progress-role-f5a0cc6f577f7fc1.png" alt="">
+      <img id="finish-flag" src="./art/course-progress-zd-222ff391d3628c4f.png" alt="终点">
+      <strong id="distance"></strong>
+    </div>
+  </div>
+  <div id="keys" hidden><button type="button" data-key="left" aria-label="向左换道">←</button><button type="button" data-key="right" aria-label="向右换道">→</button><button type="button" data-key="down" aria-label="下蹲">↓</button><button type="button" data-key="up" aria-label="跳跃">↑</button></div>
+</section>
+<section id="home" hidden>
+  <div class="mode-panel">
+    <h1>卡俄斯H5</h1>
+    <p class="mode-subtitle">向着终点，进发！</p>
+    <label class="mode-option" for="levels">关卡
+      <select id="levels">
+        <option value="1">第 1 关</option><option value="2">第 2 关</option>
+        <option value="3">第 3 关</option><option value="4">第 4 关</option>
+        <option value="5">无尽关卡</option>
+      </select>
+    </label>
+    <p class="mode-status">累计线团 <output id="yarn-total">0</output></p>
+    <button type="button" id="play" class="start-button">开始游戏</button>
+    <button type="button" id="open-tasks" class="config-button">任务列表</button>
+    <button type="button" class="config-button" data-config-open>打开配置面板</button>
+    <p class="mode-tip">左右滑动换道，上滑跳跃，下滑下蹲。</p>
+  </div>
+</section>
+<div id="round-countdown" role="status" aria-label="开场倒计时" aria-atomic="true" hidden>
+  <img src="./art/course-countdown-1-e0c540be810586a6.png" alt="1" hidden>
+  <img src="./art/course-countdown-2-b17c856276cf6c46.png" alt="2" hidden>
+  <img src="./art/course-countdown-3-7f8c59db5c33f70a.png" alt="3" hidden>
+</div>
+<button type="button" id="config-launcher" class="config-button" data-config-open hidden>游戏配置</button>
+<dialog id="modal" aria-labelledby="heading">
+  <h2 id="heading"></h2>
+  <div id="detail"></div>
+  <div class="modal-actions">
+    <button type="button" id="go"></button>
+    <button type="button" id="result-tasks" hidden>任务列表</button>
+    <button type="button" id="modal-config" data-config-open hidden>配置面板</button>
+    <button type="button" id="exit" hidden>返回入口</button>
+  </div>
+</dialog>
+<section id="load">
+  <div class="loading-spinner" aria-hidden="true"></div>
+  <progress id="load-track" aria-label="游戏加载进度" max="100" value="0"></progress>
+  <output id="load-percent">0%</output>
+  <p id="load-status" role="status"></p>
+</section>
+</main>
+<details id="config" hidden>
+  <summary>游戏配置</summary>
+  <div class="config-header">
+    <strong>游戏配置</strong>
+    <button type="button" id="config-pause">暂停游戏</button>
+    <button type="button" id="close-config">收起</button>
+  </div>
+  <label class="config-level">预览关卡 <select id="config-level" aria-label="预览关卡"></select></label>
+  <p id="config-status" class="config-status"></p>
+  <label class="config-search"><input id="config-search" type="search" placeholder="搜索参数、物件或分组" aria-label="搜索配置"></label>
+  <nav class="config-nav" aria-label="设置分组">
+    <button type="button" data-config-tab="pace" aria-pressed="true">关卡与节奏</button>
+    <button type="button" data-config-tab="road" aria-pressed="false">道路与地图</button>
+    <button type="button" data-config-tab="controls" aria-pressed="false">角色与操作</button>
+    <button type="button" data-config-tab="obstacles" aria-pressed="false">障碍与道具</button>
+    <button type="button" data-config-tab="scene" aria-pressed="false">场景与画面</button>
+    <button type="button" data-config-tab="debug" aria-pressed="false">调试与配置</button>
+  </nav>
+  <div class="config-content">
+    <div data-config-group="pace">
+      <h2>关卡与节奏</h2>
+      <label>路段难度
+        <select id="segment-difficulty" aria-describedby="difficulty-hint">
+          <option value="0">跟随关卡</option>
+          <option value="1">难度 1</option>
+          <option value="2">难度 2</option>
+          <option value="3">难度 3</option>
+          <option value="4">难度 4</option>
+          <option value="5">难度 5</option>
+        </select>
+      </label>
+      <small id="difficulty-hint">切换后对新生成的路段生效，关卡速度不变。</small>
+      <p id="config-preview"></p>
+      <label>全程加速倍率 <input id="pace" type="range" min="1" max="3" step=".1" value="1"><output for="pace">1</output></label>
+    </div>
+    <div data-config-group="road" hidden>
+      <h2>道路与地图</h2>
+      <label>道路速度倍率 <input id="rate" type="range" min=".1" max="3" step=".1" value="1"><output for="rate">1</output></label>
+      <label><input type="checkbox" id="roll-preview"> 手动预览道路侧倾</label>
+    </div>
+    <div data-config-group="controls" hidden><h2>角色与操作</h2><button type="button" id="pad" aria-pressed="false">按钮操作</button> <button type="button" id="config-rules">游戏规则</button></div>
+    <div data-config-group="obstacles" hidden><h2>障碍与道具</h2><label><input type="checkbox" id="immune"> 无敌</label></div>
+    <div data-config-group="scene" hidden><h2>场景与画面</h2><label><input type="checkbox" id="dark"> 夜景</label></div>
+    <div data-config-group="debug" hidden><h2>调试与配置</h2><div id="stats"></div><button type="button" id="skip">接近终点</button></div>
+  </div>
+  <div class="config-footer">
+    <p><strong>本地配置</strong><output id="config-save-status">修改后即时应用</output></p>
+    <p>修改会自动应用。“保存到本地”用于保留本配置。</p>
+    <div><button type="button" id="config-revert">撤销未保存修改</button><button type="button" id="config-reset">恢复默认</button><button type="button" id="config-save">保存到本地</button></div>
+  </div>
+</details></body></html>
