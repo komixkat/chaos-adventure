@@ -55,12 +55,23 @@
 
   function levelList(state) {
     const t = now() - 86400000;
-    return LEVELS.map((l) => {
-      const cleared = l.level < 5 && Array.isArray(state.cleared) && state.cleared.indexOf(l.level) !== -1;
+    const cleared = Array.isArray(state.cleared) ? state.cleared : [];
+    return LEVELS.map((l, idx) => {
+      const isCleared = l.level < 5 && cleared.indexOf(l.level) !== -1;
+      let status = 1;
+      if (isCleared) {
+        status = 3;
+      } else if (l.level === 1) {
+        status = 2;
+      } else {
+        const prev = LEVELS[idx - 1];
+        const prevCleared = prev && prev.level < 5 && cleared.indexOf(prev.level) !== -1;
+        status = prevCleared ? 2 : 1;
+      }
       const row = {
         name: l.name,
         level: l.level,
-        status: cleared ? 3 : 2,
+        status: status,
         unlock_time: t
       };
       if (l.code) row.code = l.code;
@@ -134,13 +145,17 @@
     if (path === '/api/level/submit') {
       const level = Number(body.level) || 0;
       const balls = Math.max(0, Number(body.ball_num) || 0);
+      const status = Number(body.status);
       state.ballNum = (Number(state.ballNum) || 0) + balls;
-      if (Number(body.status) === 1 && level > 0 && level < 5) {
+      if (status === 2 && level > 0 && level < 5) {
         state.cleared = Array.isArray(state.cleared) ? state.cleared : [];
         if (state.cleared.indexOf(level) === -1) state.cleared.push(level);
       }
       saveState(state);
-      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: {} });
+      const rewardMap = {1:'level-1',2:'level-2',3:'level-3',4:'level-4',5:'endless'};
+      const rewardId = rewardMap[level];
+      const code = rewardId ? ('OFFLINE-' + rewardId.toUpperCase() + '-PLAY') : 'OFFLINE-PLAY-ONLY';
+      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { code: code } });
     }
 
     if (path === '/api/user/donateball') {
@@ -187,7 +202,8 @@
         if (state.claimedRewards.indexOf(rid) === -1) state.claimedRewards.push(rid);
         saveState(state);
       }
-      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { code: '' } });
+      const code = rid ? ('OFFLINE-' + rid.toUpperCase() + '-REWARD') : 'OFFLINE-REWARD';
+      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { code: code } });
     }
 
     return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: {} });
@@ -341,49 +357,4 @@
   setTimeout(seedSession, 500);
   setTimeout(seedSession, 1500);
 
-  function addVolumeSlider() {
-    if (document.getElementById('offline-volume-wrap')) return;
-    const wrap = document.createElement('div');
-    wrap.id = 'offline-volume-wrap';
-    wrap.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:99999;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:12px/1 sans-serif;backdrop-filter:blur(4px);';
-    const label = document.createElement('span');
-    label.textContent = 'Volume';
-    label.style.cssText = 'user-select:none;opacity:.9;';
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = '0';
-    input.max = '100';
-    input.value = String(Math.round((typeof window.__chaosVolume === 'number' ? window.__chaosVolume : 0.6) * 100));
-    input.style.cssText = 'width:120px;cursor:pointer;';
-    input.addEventListener('input', function() {
-      const v = Math.max(0, Math.min(1, Number(input.value) / 100));
-      window.__chaosVolume = v;
-      if (typeof window.__chaosSetVolume === 'function') window.__chaosSetVolume(v);
-      try { localStorage.setItem('chaos_offline_volume', String(v)); } catch {}
-    });
-    wrap.appendChild(label);
-    wrap.appendChild(input);
-    document.body.appendChild(wrap);
-    const saved = localStorage.getItem('chaos_offline_volume');
-    if (saved !== null && !Number.isNaN(Number(saved))) {
-      const v = Math.max(0, Math.min(1, Number(saved)));
-      input.value = String(Math.round(v * 100));
-      window.__chaosVolume = v;
-      setTimeout(function() { if (typeof window.__chaosSetVolume === 'function') window.__chaosSetVolume(v); }, 0);
-    } else {
-      window.__chaosVolume = Number(input.value) / 100;
-    }
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addVolumeSlider);
-  else addVolumeSlider();
-  window.addEventListener('load', addVolumeSlider);
 })();
-
-
-  window.addEventListener('error', function(e) {
-    console.error('[offline]', e.message, e.filename, e.lineno);
-  });
-  window.addEventListener('unhandledrejection', function(e) {
-    console.error('[offline rejection]', e.reason);
-  });
