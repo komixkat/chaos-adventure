@@ -6,9 +6,17 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (!Array.isArray(s.cleared)) s.cleared = [];
+        if (!s.sessions || typeof s.sessions !== 'object') s.sessions = {};
+        if (typeof s.ballNum !== 'number') s.ballNum = 0;
+        if (typeof s.donated !== 'number') s.donated = 0;
+        if (!Array.isArray(s.claimedRewards)) s.claimedRewards = [];
+        return s;
+      }
     } catch {}
-    return { ballNum: 0, cleared: [], sessions: {} };
+    return { ballNum: 0, cleared: [], sessions: {}, donated: 0, claimedRewards: [] };
   }
 
   function saveState(state) {
@@ -48,10 +56,11 @@
   function levelList(state) {
     const t = now() - 86400000;
     return LEVELS.map((l) => {
+      const cleared = l.level < 5 && Array.isArray(state.cleared) && state.cleared.indexOf(l.level) !== -1;
       const row = {
         name: l.name,
         level: l.level,
-        status: (l.level < 5 && state.cleared.indexOf(l.level) !== -1) ? 3 : 1,
+        status: cleared ? 3 : 2,
         unlock_time: t
       };
       if (l.code) row.code = l.code;
@@ -101,7 +110,7 @@
           ball_num: state.ballNum || 0,
           donate_ball_num: 0,
           role_id: '1',
-          role_name: 'Player'
+          role_name: 'komIX'
         }
       });
     }
@@ -134,8 +143,51 @@
       return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: {} });
     }
 
+    if (path === '/api/user/donateball') {
+      const amount = Math.max(0, Number(state.ballNum) || 0);
+      state.donated = Math.max(0, Number(state.donated) || 0) + amount;
+      state.ballNum = 0;
+      saveState(state);
+      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: {} });
+    }
+
     if (path === '/api/activity/activityProgress') {
-      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { total: 0, list: [] } });
+      const total = Math.max(0, Number(state.donated) || 0);
+      const milestones = [
+        { rewardId: 'donation-1', count: 5000, task_ident: 'activity_one_reward', name: 'Unlock Support Reward 1' },
+        { rewardId: 'donation-2', count: 10000, task_ident: 'activity_two_reward', name: 'Unlock Support Reward 2' },
+        { rewardId: 'donation-3', count: 15000, task_ident: 'activity_three_reward', name: 'Unlock Support Reward 3' },
+        { rewardId: 'donation-4', count: 20000, task_ident: 'activity_four_reward', name: 'Unlock Support Reward 4' }
+      ];
+      const claimed = Array.isArray(state.claimedRewards) ? state.claimedRewards : [];
+      const progress_reward = milestones.map((m) => {
+        const unlocked = total >= m.count;
+        const isClaimed = claimed.indexOf(m.rewardId) !== -1;
+        return {
+          name: m.name,
+          status: unlocked ? (isClaimed ? 3 : 2) : 1,
+          progress: m.count
+        };
+      });
+      const percent = Math.min(100, (total / 20000) * 100);
+      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { progress: percent, progress_reward: progress_reward, total: total, donate_ball_num: total } });
+    }
+
+    if (path === '/api/task/receiveReward') {
+      const ident = body.task_ident || '';
+      const map = {
+        'activity_one_reward': 'donation-1',
+        'activity_two_reward': 'donation-2',
+        'activity_three_reward': 'donation-3',
+        'activity_four_reward': 'donation-4'
+      };
+      const rid = map[ident];
+      if (rid) {
+        state.claimedRewards = Array.isArray(state.claimedRewards) ? state.claimedRewards : [];
+        if (state.claimedRewards.indexOf(rid) === -1) state.claimedRewards.push(rid);
+        saveState(state);
+      }
+      return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: { code: '' } });
     }
 
     return jsonResponse({ code: 0, msg: 'success', request_id: 'offline', data: {} });
@@ -152,7 +204,7 @@
       return jsonResponse({ data: { thirdLogin: thirdLogin, heartFreq: 5, heartEnable: 0, pwdLife: '30d', uagr: '', pagr: '', childArgUrl: '', clientUrl: {}, clientSwitch: {}, regionMinAge: 13, ageCheckBox: false, needAgeConfirm: false, geetestSwitch: false, audioSwitch: false }, code: 0, msg: 'success.', timestamp: t });
     }
     if (path.endsWith('/login/emailPwd.lg')) {
-      return jsonResponse({ data: { username: 'U000000001A', sdkuserid: 'U000000001A', id: 1, loginType: 13, code: 'offline-code', temp_token: 'offline-temp', idStat: 0, userType: 18, cuid: '10000001', showPaw: false, bindDevStat: 0, bindDevSwitch: false, autoToken: '1.offline', thirdNickName: 'Player', firstLgn: 0, email: 'player@offline.local', bind: 1 }, code: 0, msg: 'success.', timestamp: t });
+      return jsonResponse({ data: { username: 'U000000001A', sdkuserid: 'U000000001A', id: 1, loginType: 13, code: 'offline-code', temp_token: 'offline-temp', idStat: 0, userType: 18, cuid: '10000001', showPaw: false, bindDevStat: 0, bindDevSwitch: false, autoToken: '1.offline', thirdNickName: 'komIX', firstLgn: 0, email: 'player@offline.local', bind: 1 }, code: 0, msg: 'success.', timestamp: t });
     }
     if (path.endsWith('/auth/getToken.lg')) {
       return jsonResponse({ data: { access_token: 'offline-access-token', expires_in: 259200 }, code: 0, msg: 'success.', timestamp: t });
@@ -288,6 +340,44 @@
   // Reseed in case the app clears it before our patched init runs
   setTimeout(seedSession, 500);
   setTimeout(seedSession, 1500);
+
+  function addVolumeSlider() {
+    if (document.getElementById('offline-volume-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'offline-volume-wrap';
+    wrap.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:99999;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:12px/1 sans-serif;backdrop-filter:blur(4px);';
+    const label = document.createElement('span');
+    label.textContent = 'Volume';
+    label.style.cssText = 'user-select:none;opacity:.9;';
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.value = String(Math.round((typeof window.__chaosVolume === 'number' ? window.__chaosVolume : 0.6) * 100));
+    input.style.cssText = 'width:120px;cursor:pointer;';
+    input.addEventListener('input', function() {
+      const v = Math.max(0, Math.min(1, Number(input.value) / 100));
+      window.__chaosVolume = v;
+      if (typeof window.__chaosSetVolume === 'function') window.__chaosSetVolume(v);
+      try { localStorage.setItem('chaos_offline_volume', String(v)); } catch {}
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    document.body.appendChild(wrap);
+    const saved = localStorage.getItem('chaos_offline_volume');
+    if (saved !== null && !Number.isNaN(Number(saved))) {
+      const v = Math.max(0, Math.min(1, Number(saved)));
+      input.value = String(Math.round(v * 100));
+      window.__chaosVolume = v;
+      setTimeout(function() { if (typeof window.__chaosSetVolume === 'function') window.__chaosSetVolume(v); }, 0);
+    } else {
+      window.__chaosVolume = Number(input.value) / 100;
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addVolumeSlider);
+  else addVolumeSlider();
+  window.addEventListener('load', addVolumeSlider);
 })();
 
 
